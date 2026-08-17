@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>LIFT LOG</title>
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="GYM" />
+<meta name="theme-color" content="#FFFFFF" />
+<link rel="icon" href="gym-icon-192.png" type="image/png" />
+<link rel="apple-touch-icon" sizes="180x180" href="gym-icon-180.png" />
+<link rel="manifest" href="lift-log-manifest.json" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #FFFFFF; color: #1A1A1A; font-family: 'Space Grotesk', system-ui, sans-serif; padding-bottom: 48px; }
+  .wrap { max-width: 480px; margin: 0 auto; }
+  .header { padding: 28px 20px 16px; }
+  .title { font-size: 28px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; color: #D93636; }
+  .subtitle { font-size: 13px; color: #8A8A8A; margin-top: 4px; font-weight: 500; }
+
+  .day-tabs { display: flex; gap: 8px; margin: 0 20px 16px; }
+  .day-tab { flex: 1; padding: 12px 0; text-align: center; border-radius: 6px; border: 1px solid #EDEDED; background: #fff; font-weight: 700; font-size: 13px; letter-spacing: 0.03em; color: #8A8A8A; cursor: pointer; }
+  .day-tab.active { background: #D93636; border-color: #D93636; color: #fff; }
+
+  .card { margin: 0 20px 16px; background: #fff; border: 1px solid #EDEDED; border-radius: 6px; padding: 16px; }
+  .card-label { font-size: 12px; font-weight: 700; margin-bottom: 10px; color: #8A8A8A; text-transform: uppercase; letter-spacing: 0.04em; }
+
+  .date-row { margin-bottom: 12px; }
+  input[type="date"] { width: 100%; padding: 10px; border-radius: 4px; border: 1px solid #EDEDED; font-size: 14px; font-family: inherit; font-weight: 600; background: #fff; color: #1A1A1A; }
+
+  .ex-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid #F5F5F5; gap: 10px; }
+  .ex-row:first-of-type { border-top: none; }
+  .ex-left { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+  .ex-icon { width: 26px; height: 26px; flex-shrink: 0; color: #D93636; }
+  .ex-icon svg { width: 100%; height: 100%; }
+  .ex-name { font-size: 13px; font-weight: 600; }
+  .ex-meta { font-size: 10px; color: #B8AFAF; font-weight: 600; margin-top: 2px; }
+  .ex-input-wrap { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .ex-input { width: 64px; padding: 8px; border-radius: 4px; border: 1px solid #EDEDED; font-size: 14px; font-weight: 700; text-align: right; }
+  .ex-unit { font-size: 12px; color: #8A8A8A; font-weight: 600; }
+
+  button#saveBtn { width: 100%; margin-top: 14px; padding: 12px 0; border-radius: 4px; border: none; background: #D93636; color: #fff; font-weight: 700; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
+  button#saveBtn.saved { background: #A82626; }
+  .err { color: #D93636; font-size: 12px; margin-top: 8px; font-weight: 600; }
+
+  .ex-select { width: 100%; padding: 10px; border-radius: 4px; border: 1px solid #EDEDED; font-size: 13px; font-weight: 700; background: #fff; color: #1A1A1A; margin-bottom: 12px; }
+  .chart-wrap { height: 200px; }
+  .pr-row { display: flex; justify-content: space-between; margin-top: 10px; }
+  .pr-stat { text-align: center; flex: 1; }
+  .pr-label { font-size: 10px; color: #8A8A8A; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+  .pr-value { font-size: 18px; font-weight: 700; margin-top: 2px; }
+  .pr-value.up { color: #D93636; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { text-align: left; padding: 6px 8px; font-weight: 700; font-size: 10px; color: #8A8A8A; text-transform: uppercase; letter-spacing: 0.03em; }
+  td { padding: 6px 8px; font-weight: 600; border-top: 1px solid #F5F5F5; }
+  .empty { font-size: 13px; color: #8A8A8A; padding: 8px; font-weight: 500; }
+  .table-scroll { overflow-x: auto; }
+  .day-pill { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 3px; background: #F2E3E3; color: #D93636; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div class="title">LIFT LOG</div>
+    <div class="subtitle">PUSH / PULL / LEG — ローテーション記録</div>
+  </div>
+
+  <div class="day-tabs" id="dayTabs"></div>
+
+  <div class="card">
+    <div class="card-label">今日の重量を記録</div>
+    <div class="date-row"><input type="date" id="inputDate" /></div>
+    <div id="exerciseList"></div>
+    <button id="saveBtn">保存</button>
+    <div class="err" id="errMsg" style="display:none;"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-label">種目別の推移</div>
+    <select class="ex-select" id="exSelect"></select>
+    <div class="pr-row" id="prRow"></div>
+    <div class="chart-wrap"><canvas id="chart"></canvas></div>
+  </div>
+
+  <div class="card table-scroll">
+    <div class="card-label">記録一覧</div>
+    <div id="tableWrap"></div>
+  </div>
+</div>
+
+<script>
+const DAYS = {
+  push: { label: "PUSH", exercises: ["ベンチプレス","インクラインベンチプレス","ダンベルショルダープレス","ケーブルプルオーバー","ケーブルクロスオーバー","ペックフライ","チェストプレス"] },
+  pull: { label: "PULL", exercises: ["チンニング","ラットプルダウン","ケーブルローイング","インクラインダンベルカール","ダンベルサイドレイズ","EZバーカール"] },
+  leg:  { label: "LEG",  exercises: ["スクワット","ブルガリアンスクワット","レッグプレス①","レッグプレス②"] },
+};
+
+// 器具タイプ別のシンプルなアイコン(線画)
+const ICONS = {
+  barbell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="12" x2="20" y2="12"/><rect x="1.5" y="9" width="3.5" height="6" rx="1"/><rect x="19" y="9" width="3.5" height="6" rx="1"/></svg>',
+  dumbbell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="9" y1="12" x2="15" y2="12"/><rect x="2.5" y="8" width="5.5" height="8" rx="2"/><rect x="16" y="8" width="5.5" height="8" rx="2"/></svg>',
+  cable: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.3"/><line x1="12" y1="7.3" x2="12" y2="16"/><line x1="7" y1="16" x2="17" y2="16"/></svg>',
+  machine: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="10" height="7" rx="1.5"/><line x1="17.5" y1="6" x2="17.5" y2="18"/><line x1="15.5" y1="8" x2="19.5" y2="8"/><line x1="15.5" y1="11" x2="19.5" y2="11"/><line x1="15.5" y1="14" x2="19.5" y2="14"/></svg>',
+  bodyweight: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="4" x2="20" y2="4"/><circle cx="12" cy="9" r="2"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="12" y1="12" x2="8" y2="6.5"/><line x1="12" y1="12" x2="16" y2="6.5"/><line x1="12" y1="17" x2="9" y2="21"/><line x1="12" y1="17" x2="15" y2="21"/></svg>',
+};
+
+// 各種目がどの器具タイプかのマッピング(見た目の判別用)
+const EXERCISE_ICON = {
+  "ベンチプレス": "barbell",
+  "インクラインベンチプレス": "barbell",
+  "ダンベルショルダープレス": "dumbbell",
+  "ケーブルプルオーバー": "cable",
+  "ケーブルクロスオーバー": "cable",
+  "ペックフライ": "machine",
+  "チェストプレス": "machine",
+  "チンニング": "bodyweight",
+  "ラットプルダウン": "cable",
+  "ケーブルローイング": "cable",
+  "インクラインダンベルカール": "dumbbell",
+  "ダンベルサイドレイズ": "dumbbell",
+  "EZバーカール": "barbell",
+  "スクワット": "barbell",
+  "ブルガリアンスクワット": "dumbbell",
+  "レッグプレス①": "machine",
+  "レッグプレス②": "machine",
+};
+const STORE_KEY = "gym-log"; // { "YYYY-MM-DD_day": { exerciseName: weight } }
+
+function todayStr(){ const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+function fmtMD(s){ const d = new Date(s+"T00:00:00"); return `${d.getMonth()+1}/${d.getDate()}`; }
+
+function loadLog(){
+  try { const raw = localStorage.getItem(STORE_KEY); return raw ? JSON.parse(raw) : {}; }
+  catch { return {}; }
+}
+function saveLog(log){ localStorage.setItem(STORE_KEY, JSON.stringify(log)); }
+
+let log = loadLog();
+let currentDay = "push";
+let chartInstance = null;
+
+function renderDayTabs(){
+  const el = document.getElementById("dayTabs");
+  el.innerHTML = Object.entries(DAYS).map(([key, d]) =>
+    `<div class="day-tab ${key===currentDay?'active':''}" data-day="${key}">${d.label}</div>`
+  ).join("");
+  el.querySelectorAll(".day-tab").forEach(tab => {
+    tab.addEventListener("click", () => {
+      currentDay = tab.dataset.day;
+      renderAll();
+    });
+  });
+}
+
+function getExerciseHistory(exercise){
+  // returns sorted array of {date, weight} across all logged entries containing this exercise
+  const out = [];
+  Object.entries(log).forEach(([key, entries]) => {
+    if (entries[exercise] != null) {
+      const date = key.split("_")[0];
+      out.push({ date, weight: Number(entries[exercise]) });
+    }
+  });
+  return out.sort((a,b) => a.date < b.date ? -1 : 1);
+}
+
+function renderExerciseForm(){
+  const listEl = document.getElementById("exerciseList");
+  const exercises = DAYS[currentDay].exercises;
+  listEl.innerHTML = exercises.map(ex => {
+    const hist = getExerciseHistory(ex);
+    const last = hist.length ? hist[hist.length-1] : null;
+    return `
+      <div class="ex-row">
+        <div class="ex-left">
+          <div class="ex-icon">${ICONS[EXERCISE_ICON[ex]] || ""}</div>
+          <div>
+            <div class="ex-name">${ex}</div>
+            <div class="ex-meta">${last ? `前回 ${last.weight}kg (${fmtMD(last.date)})` : "記録なし"}</div>
+          </div>
+        </div>
+        <div class="ex-input-wrap">
+          <input type="number" step="0.5" inputmode="decimal" class="ex-input" data-exercise="${ex}" value="${last ? last.weight : ''}" />
+          <span class="ex-unit">kg</span>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+function renderExSelect(){
+  const sel = document.getElementById("exSelect");
+  const prevVal = sel.value;
+  const allExercises = Object.values(DAYS).flatMap(d => d.exercises);
+  sel.innerHTML = allExercises.map(ex => `<option value="${ex}">${ex}</option>`).join("");
+  if (allExercises.includes(prevVal)) sel.value = prevVal;
+  else sel.value = DAYS[currentDay].exercises[0];
+}
+
+function renderChartAndPR(){
+  const ex = document.getElementById("exSelect").value;
+  const hist = getExerciseHistory(ex);
+  const prEl = document.getElementById("prRow");
+  const latest = hist.length ? hist[hist.length-1].weight : null;
+  const best = hist.length ? Math.max(...hist.map(h => h.weight)) : null;
+  const prev = hist.length > 1 ? hist[hist.length-2].weight : null;
+  const diff = (latest != null && prev != null) ? latest - prev : null;
+  prEl.innerHTML = `
+    <div class="pr-stat"><div class="pr-label">最新</div><div class="pr-value">${latest != null ? latest+"kg" : "—"}</div></div>
+    <div class="pr-stat"><div class="pr-label">自己ベスト</div><div class="pr-value">${best != null ? best+"kg" : "—"}</div></div>
+    <div class="pr-stat"><div class="pr-label">前回比</div><div class="pr-value ${diff>0?'up':''}">${diff != null ? (diff>0?"+":"")+diff+"kg" : "—"}</div></div>
+  `;
+
+  const ctx = document.getElementById("chart").getContext("2d");
+  if (chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(ctx, {
+    type: "line",
+    data: {
+      labels: hist.map(h => fmtMD(h.date)),
+      datasets: [{ data: hist.map(h => h.weight), borderColor: "#D93636", backgroundColor: "#D93636", borderWidth: 2.5, pointRadius: 3, tension: 0.3 }],
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      scales: {
+        y: { ticks: { font: { size: 10 }, color: "#8A8A8A" }, grid: { color: "#F5F5F5" } },
+        x: { ticks: { font: { size: 10 }, color: "#8A8A8A", maxTicksLimit: 6 }, grid: { display: false } },
+      },
+      plugins: { legend: { display: false } },
+    },
+  });
+}
+
+function renderTable(){
+  const rows = Object.entries(log)
+    .sort((a,b) => b[0] < a[0] ? -1 : 1)
+    .flatMap(([key, entries]) => {
+      const [date, day] = key.split("_");
+      return Object.entries(entries).map(([exercise, weight]) => ({ date, day, exercise, weight }));
+    });
+  const wrap = document.getElementById("tableWrap");
+  if (rows.length === 0){
+    wrap.innerHTML = '<div class="empty">まだ記録がありません。上のフォームから記録してみましょう。</div>';
+    return;
+  }
+  wrap.innerHTML = `
+    <table>
+      <thead><tr><th>日付</th><th>day</th><th>種目</th><th>重量</th></tr></thead>
+      <tbody>
+        ${rows.map(r => `
+          <tr>
+            <td>${fmtMD(r.date)}</td>
+            <td><span class="day-pill">${DAYS[r.day] ? DAYS[r.day].label : r.day}</span></td>
+            <td>${r.exercise}</td>
+            <td>${r.weight}kg</td>
+          </tr>`).join("")}
+      </tbody>
+    </table>`;
+}
+
+function renderAll(){
+  renderDayTabs();
+  renderExerciseForm();
+  renderExSelect();
+  renderChartAndPR();
+  renderTable();
+}
+
+document.getElementById("saveBtn").addEventListener("click", () => {
+  const date = document.getElementById("inputDate").value;
+  const errEl = document.getElementById("errMsg");
+  const btn = document.getElementById("saveBtn");
+  if (!date){
+    errEl.textContent = "日付を入力してください";
+    errEl.style.display = "block";
+    return;
+  }
+  const inputs = document.querySelectorAll(".ex-input");
+  const entries = {};
+  let hasAny = false;
+  inputs.forEach(inp => {
+    const v = parseFloat(inp.value);
+    if (!isNaN(v) && v > 0){ entries[inp.dataset.exercise] = v; hasAny = true; }
+  });
+  if (!hasAny){
+    errEl.textContent = "少なくとも1種目は重量を入力してください";
+    errEl.style.display = "block";
+    return;
+  }
+  errEl.style.display = "none";
+  const key = `${date}_${currentDay}`;
+  log[key] = { ...(log[key] || {}), ...entries };
+  saveLog(log);
+  btn.textContent = "✓";
+  btn.classList.add("saved");
+  setTimeout(() => { btn.textContent = "保存"; btn.classList.remove("saved"); }, 1500);
+  renderAll();
+});
+
+document.getElementById("exSelect").addEventListener("change", renderChartAndPR);
+
+document.getElementById("inputDate").value = todayStr();
+renderAll();
+</script>
+</body>
+</html>
